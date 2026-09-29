@@ -235,10 +235,19 @@ public func collectOnce(sampleIntervalSeconds: Double = 1.0) -> ProbeResult {
     let cpuTemp = avg("Tp") ?? avg("TC")
     let gpuTemp = avg("Tg")
 
+    // GPU 只读一次, 下面两处共用这一份。
+    //
+    // 必须只读一次: PerformanceStatistics 的 "Device Utilization %" 是"自上次
+    // 读取以来"的增量计数器, 读一次就把窗口清零。背靠背读两次时, 第二次拿到的是
+    // 两次读取之间那几微秒窗口内的利用率, 恒为 0 —— 而这里上报用的正是第二次的
+    // 结果, 于是 GPU 满载时界面在 100% 和 0% 之间反复横跳 (偶尔蹦回 100% 是因为
+    // 驱动异步更新, 第二次读有时仍拿到旧值)。
+    let gpuStats = collectGPUStats()
+
     // GPU 断电保持: GPU 空闲被电源门控时, PerformanceStatistics 与 SMC Tg* 传感器
     // 都读不出有效温度 (实测 Tg* 全为负值), 温度字段会短暂变 0。
     // 沿用最后已知有效温度, 超过 60s 未更新则视为过期置 nil, 避免永久假数据。
-    for g in collectGPUStats() {
+    for g in gpuStats {
         let key = "gpu:\(g.ioClass)"
         if let t = g.temperature, t > 0 {
             lastKnownGPUTemp[key] = (t, Date())
@@ -246,7 +255,7 @@ public func collectOnce(sampleIntervalSeconds: Double = 1.0) -> ProbeResult {
     }
 
     // GPU (利用率读 PerformanceStatistics, 温度融合 SMC)
-    let gpus = collectGPUStats().map { g -> ProbeResult.GPUResult in
+    let gpus = gpuStats.map { g -> ProbeResult.GPUResult in
         let now = Date()
         let cached = lastKnownGPUTemp["gpu:\(g.ioClass)"]
         let fallback: Double?

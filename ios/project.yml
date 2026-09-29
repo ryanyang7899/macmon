@@ -1,0 +1,77 @@
+# macmon iOS 客户端 —— XcodeGen 工程描述
+#
+# 用法:
+#   brew install xcodegen
+#   cd ios && xcodegen generate
+#   open Macmon.xcodeproj
+#
+# Macmon.xcodeproj 是生成物, 不进版本库 (.gitignore 已排除)。
+# 改工程配置改这个文件, 别在 Xcode 里改 —— 下次 generate 会覆盖掉。
+
+name: Macmon
+
+options:
+  bundleIdPrefix: com.macmon
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+packages:
+  # 复用仓库根部的 SwiftPM 包, 只取 MacmonAPI (纯 Foundation, 平台中立)。
+  # MacmonCore 链了 IOKit/SMC, iOS 编不了, 这里不依赖它。
+  macmon:
+    path: ..
+
+targets:
+  Macmon:
+    type: application
+    platform: iOS
+    sources:
+      - path: Macmon
+    dependencies:
+      - package: macmon
+        product: MacmonAPI
+    info:
+      path: Macmon/Info.plist
+      properties:
+        CFBundleDisplayName: macmon
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # 服务器是明文 HTTP, 而 ATS 默认禁掉所有非 HTTPS。
+        #
+        # 这里只能给 NSAllowsArbitraryLoads, 不能给 NSAllowsLocalNetworking:
+        # 后者只覆盖 .local 和无限定主机名, 不覆盖 100.66.1.3 这种 IP 字面量
+        # (Tailscale 的 CGNAT 段)。而且 iOS 10 起, 一旦 plist 里出现
+        # NSAllowsLocalNetworking, NSAllowsArbitraryLoads 会被**忽略**,
+        # 两个都写等于把 ATS 恢复成默认严格模式, 反而连不上。
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        NSLocalNetworkUsageDescription: 用于连接你在局域网或 Tailscale 内的 macmon 服务器
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macmon.ios
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGN_STYLE: Automatic
+        # 留空: 首次打开 Xcode 时在 Signing & Capabilities 里选你的 Team
+        # (免费 Apple ID 也行, 只是证书 7 天过期)
+        DEVELOPMENT_TEAM: ""
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+
+schemes:
+  Macmon:
+    build:
+      targets:
+        Macmon: all
+    run:
+      config: Debug
+    archive:
+      config: Release

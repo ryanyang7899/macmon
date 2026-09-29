@@ -1,0 +1,8 @@
+# XcodeGen 生成物: 改 project.yml 重新 generate, 不要把生成结果提交进来
+Macmon.xcodeproj/
+
+# Xcode 本地状态
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/

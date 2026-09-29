@@ -231,12 +231,39 @@ swift run macmon
 ./build-app.sh        # → dist/Macmon.app + dist/Macmon-<version>.dmg
 ```
 
+## iOS 客户端
+
+`ios/` 下是一个 SwiftUI 客户端: 在 iPhone 上监看各台 Mac, 并能远程调速风扇。
+数据全部来自服务器, 服务器不需要任何改动。
+
+```bash
+brew install xcodegen
+cd ios && xcodegen generate && open Macmon.xcodeproj
+```
+
+首次打开在 **Signing & Capabilities** 里选一个 Team (免费 Apple ID 即可, 证书 7 天过期)。
+`Macmon.xcodeproj` 是生成物, 不进版本库 —— 改工程配置请改 `ios/project.yml`。
+
+**配置**: 在 App 的「设置」里填服务器地址 (如 `100.66.1.3:8080`, 不写 `http://` 会自动补)
+和看板密码 (`WEB_PASSWORD`)。密码存 Keychain。
+
+**为什么用看板密码而不是设备 token**: 只读的设备 token 走 `/api/monitor/*`,
+拿不到 `/api/history`, 历史曲线是看板接口。代价是看板密码在服务器上是全权限,
+所以别把它填到不信任的设备上。
+
+**连接前提**: 手机要能访问到服务器 —— 局域网直连, 或装了 Tailscale 并登录同一网络。
+服务器是明文 HTTP, App 为此开了 `NSAllowsArbitraryLoads`
+(不能改用 `NSAllowsLocalNetworking`: 它不覆盖 `100.x` 这种 IP 字面量,
+而且一旦出现这个键, `NSAllowsArbitraryLoads` 会被系统忽略)。
+
 ## 目录结构
 
 ```
+Sources/MacmonAPI/    # 平台中立共享层: 遥测数据模型 + 服务器 HTTP 客户端 (macOS/iOS 共用)
 Sources/MacmonCore/   # 采集/推送核心库 (CLI 与 App 共用)
 Sources/macmon/       # CLI 工具
 Sources/macmonapp/    # 菜单栏 + 主窗口 App
+ios/                  # iOS 客户端 (XcodeGen 工程)
 server/               # Go 服务器 + 看板 (Docker)
 ```
 

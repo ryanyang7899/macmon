@@ -272,10 +272,58 @@ final class AppModel: ObservableObject {
         NSWorkspace.shared.open(u.downloadURL)
     }
 
-    /// 菜单栏图标显示 CPU 占用
+    /// 状态栏 (菜单栏图标旁) 常驻显示的指标, off = 只显示图标
+    var statusBarItem: String {
+        config.statusBarItem ?? AgentConfig.defaultStatusBarItem
+    }
+
+    /// 状态栏图标跟随所选指标
+    var statusSymbol: String {
+        switch statusBarItem {
+        case "gpu": return "display"
+        case "memory": return "memorychip"
+        case "temp": return "thermometer.medium"
+        case "network": return "network"
+        case "battery": return "battery.75"
+        default: return "cpu"
+        }
+    }
+
+    /// 状态栏常驻文本。关闭时返回空串 (菜单栏只留图标)。
     var statusLabel: String {
+        guard statusBarItem != AgentConfig.statusBarOff else { return "" }
         guard let l = latest else { return "macmon" }
-        return "\(Int(l.cpu.usage * 100))%"
+        switch statusBarItem {
+        case "gpu":
+            guard let u = l.gpu.first?.utilization else { return "—" }
+            return "\(Int(u * 100))%"
+        case "memory":
+            guard l.memory.totalGB > 0 else { return "—" }
+            return "\(Int((l.memory.usedGB / l.memory.totalGB * 100).rounded()))%"
+        case "temp":
+            guard let t = l.cpu.temp else { return "—" }
+            return "\(Int(t.rounded()))°C"
+        case "network":
+            return "↓\(rate(l.network.rxBps))"
+        case "battery":
+            guard l.battery.present else { return "—" }
+            return "\(Int(l.battery.chargePercent))%"
+        default:
+            return "\(Int(l.cpu.usage * 100))%"
+        }
+    }
+
+    /// 状态栏速率格式化
+    private func rate(_ bps: Double) -> String {
+        bps >= 1024 * 1024 ? String(format: "%.1fM/s", bps / 1024 / 1024)
+                           : String(format: "%.0fK/s", bps / 1024)
+    }
+
+    /// 设置状态栏常驻显示 (指标或 off 关闭), 持久化并立即生效
+    func setStatusBarItem(_ item: String) {
+        config.statusBarItem = item
+        try? config.save()
+        log("setStatusBarItem: \(item)")
     }
 
     // MARK: - 接入服务器

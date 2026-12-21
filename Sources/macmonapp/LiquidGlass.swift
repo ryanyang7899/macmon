@@ -57,6 +57,19 @@ extension View {
         }
     }
 
+    /// 内容层面板 (卡片/分区底), 用来替代原来叠在系统玻璃弹窗上的第二层玻璃。
+    ///
+    /// macOS 27 的设计语言把液态玻璃限定在"控件与导航"层, 内容卡片用普通填充;
+    /// 弹窗本身已经是系统的玻璃面板, 里面再 glassEffect 就是玻璃叠玻璃 ——
+    /// 27 重调过玻璃的折射与不透明度后, 这种手绘玻璃会和系统控件脱节发灰。
+    @ViewBuilder
+    func contentPanel(cornerRadius: CGFloat = 12) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        self
+            .background(shape.fill(Color.primary.opacity(0.055)))
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+    }
+
     /// 液态玻璃按钮。prominent = 主操作 (极淡的着色玻璃)。
     @ViewBuilder
     func glassButton(prominent: Bool = false, cornerRadius: CGFloat = 8) -> some View {

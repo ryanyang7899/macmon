@@ -39,13 +39,15 @@ struct MonitorWindowView: View {
                 .controlSize(.small)
                 .help("关闭窗口")
             }
-            .padding(.horizontal, 10)
-            .padding(.top, 2)
-            .padding(.bottom, 2)
+            // macOS 27 的窗口圆角统一为 20pt (比旧系统大得多), 顶到右上角的
+            // 固定/关闭按钮会压进圆角弧线里被裁掉 —— 内边距跟着圆角加大。
+            .padding(.horizontal, 14)
+            .padding(.top, 8)
+            .padding(.bottom, 4)
 
             ScrollView {
                 MonitorContentView(model: model)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 14)
                     .padding(.bottom, 12)
             }
         }
@@ -90,7 +92,16 @@ struct MonitorWindowView: View {
 struct FrostedGlassBackground: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         if #available(macOS 26.0, *) {
-            return NSGlassEffectView()
+            let v = NSGlassEffectView()
+            // macOS 27 把系统窗口的圆角统一成了 20pt; NSGlassEffectView 的
+            // 默认圆角还是旧的小圆角, 无边框监控窗口会和系统窗口形状对不上。
+            if #available(macOS 27.0, *) {
+                v.cornerRadius = 20
+                // macOS 27 新增的交互玻璃: 窗口里全是可点的控件 (固定/关闭/风扇),
+                // 打开后点击玻璃会有很轻的按压反馈, 和系统控件一致。
+                v.effectIsInteractive = true
+            }
+            return v
         } else {
             let v = NSVisualEffectView()
             v.material = .menu               // 自适应明暗, 与菜单栏弹窗观感一致

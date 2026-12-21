@@ -61,7 +61,7 @@ struct FanControlBlock: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .glassPanel(cornerRadius: 10)
+        .contentPanel(cornerRadius: 10)
     }
 }
 

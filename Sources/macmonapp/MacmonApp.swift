@@ -44,7 +44,17 @@ struct MacmonApp: App {
         MenuBarExtra {
             MenuBarView(model: model)
         } label: {
-            Label(model.statusLabel, systemImage: "cpu")
+            // 菜单栏标题不能写成 Label(title, systemImage:) —— 在 macOS 26/27 上
+            // MenuBarExtra 会把 Label 渲染成"只有图标"的模板图, 百分比文字整个丢掉
+            // (菜单栏只剩一个图标)。拆成 HStack 后图标和文字都能显示,
+            // monospacedDigit 让数字变化时宽度不抖。
+            // 显示什么 (或关闭) 在设置页「状态栏常驻显示」里选。
+            HStack(spacing: 4) {
+                Image(systemName: model.statusSymbol)
+                if !model.statusLabel.isEmpty {
+                    Text(model.statusLabel).monospacedDigit()
+                }
+            }
         }
         .menuBarExtraStyle(.window)
 
@@ -52,15 +62,21 @@ struct MacmonApp: App {
         settingsWindow
 
         // 窗口模式: 监控内容显示为标准窗口, 可固定置顶 (仅由"窗口模式"按钮打开, 不随启动创建)
-        Window("实时监控", id: "monitor") {
-            MonitorWindowView(model: model)
+        monitorWindow
+    }
+
+    /// 设置窗口: 启动时由 AppDelegate 立即收起, 由菜单栏"设置…"按钮按需打开
+    private var settingsWindow: some Scene {
+        Window("macmon 监控", id: "main") {
+            MainView(model: model)
         }
         .windowResizability(.contentMinSize)
     }
 
-    private var settingsWindow: some Scene {
-        Window("macmon 监控", id: "main") {
-            MainView(model: model)
+    /// 窗口模式: 把菜单栏弹窗的监控内容显示为标准桌面窗口, 可固定置顶
+    private var monitorWindow: some Scene {
+        Window("实时监控", id: "monitor") {
+            MonitorWindowView(model: model)
         }
         .windowResizability(.contentMinSize)
     }

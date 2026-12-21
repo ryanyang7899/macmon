@@ -37,11 +37,13 @@ struct MenuBarView: View {
             }
             .controlSize(.small)
             .glassButton()
-
-            Divider().opacity(0.3)
         }
-        .padding(12)
-        .frame(width: 320)
+        // macOS 27 的菜单栏弹窗圆角从 5pt 变成 17pt (系统窗口统一圆角),
+        // 原来 12pt 的内边距会让「本机」等第一行内容紧贴圆角弧线。
+        // 这里把四边内边距提到 14pt 并等量加宽窗口, 内容居中且不贴边。
+        .padding(.horizontal, 14)
+        .padding(.vertical, 14)
+        .frame(width: 328)
     }
 }
 
@@ -60,7 +62,10 @@ struct MonitorContentView: View {
                 }
             } else {
                 // 已勾选被监控设备: 展示它们的实时状态
-                ForEach(monitoredDevices, id: \.self) { name in
+                ForEach(Array(monitoredDevices.enumerated()), id: \.offset) { index, name in
+                    // 分隔线只画在两块之间: 以前每块尾部都带一条 Divider,
+                    // 最后一条又会和菜单栏弹窗自己的 Divider 叠成"双横线"。
+                    if index > 0 { Divider().opacity(0.3) }
                     monitorSection(for: name)
                 }
             }
@@ -89,7 +94,6 @@ struct MonitorContentView: View {
         itemCharts(history: model.localHistory)
         // 必须用服务器认得的规范名: 本地 config.deviceID 只是上报提示, 服务器可能已改名
         FanControlBlock(device: model.localDeviceName, data: l, remote: model.remoteFan)
-        Divider()
     }
 
     // MARK: - 单个被监控设备区块
@@ -113,7 +117,6 @@ struct MonitorContentView: View {
         } else {
             Text("等待数据…").foregroundColor(.secondary).font(.caption)
         }
-        Divider()
     }
 
     // MARK: - 区块组件

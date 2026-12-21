@@ -6,11 +6,37 @@ cd "$(dirname "$0")"
 
 APP_NAME="Macmon"
 BUNDLE_ID="com.macmon.app"
-VERSION="0.1.7"
+VERSION="0.1.8"
 ICON_PATH="$(pwd)/Resources/AppIcon.icns"
 
-echo "==> 构建 release (含 macmonapp)"
-swift build -c release
+# ---- 链接器 SDK 版本戳 ----
+# Xcode 27 起 SwiftPM 默认的 Swift Build 引擎链接时, 会把部署目标写进
+# LC_BUILD_VERSION 的 sdk 字段 (例如 sdk 13.0), 而不是真正编译时用的 SDK 版本。
+# macOS 用这个字段做 linked-on-or-after 判断: 记录成旧 SDK 的 App 会被当作
+# macOS 13 时代的老 App —— 拿不到 macOS 27 的新外观 (菜单栏弹窗仍是旧的
+# 5pt 圆角、旧控件样式, 而 macOS 27 的窗口圆角是 17pt, 内容会贴到圆角上)。
+# 这里把真实 SDK 版本显式交给链接器, 构建后再校验一遍。
+SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version)"
+MIN_OS="$(sed -En 's/.*\.macOS\(\.v([0-9]+).*/\1.0/p' Package.swift | head -1)"
+: "${MIN_OS:=13.0}"
+SWIFT_LINK_FLAGS=(
+    -Xswiftc -Xlinker -Xswiftc -platform_version
+    -Xswiftc -Xlinker -Xswiftc macos
+    -Xswiftc -Xlinker -Xswiftc "$MIN_OS"
+    -Xswiftc -Xlinker -Xswiftc "$SDK_VERSION"
+)
+
+echo "==> 构建 release (含 macmonapp, SDK $SDK_VERSION, 最低系统 $MIN_OS)"
+swift build -c release "${SWIFT_LINK_FLAGS[@]}"
+
+echo "==> 校验二进制记录的 SDK 版本"
+for bin in .build/release/macmonapp .build/release/macmon .build/release/macmonhelper; do
+    recorded="$(vtool -show-build "$bin" | awk '/^ *sdk /{print $2; exit}')"
+    if [[ "$recorded" != "$SDK_VERSION" ]]; then
+        echo "❌ $bin 记录的 SDK 版本是 $recorded (期望 $SDK_VERSION): macOS 会把它当旧 SDK App, 无法应用 macOS 27 外观" >&2
+        exit 1
+    fi
+done
 
 # CLI agent 统一签名标识: root 的风扇控制 helper 只接受标识 com.macmon.app 的
 # 对端, SwiftPM 默认的 macmon-<hash> 会被系统在建立 XPC 连接时拒绝。

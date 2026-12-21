@@ -19,6 +19,7 @@ struct SettingsView: View {
     @State private var itemSelection: Set<String> = []
     @State private var itemOrder: [String] = []
     @State private var draggingItem: String?
+    @State private var statusBarItem = AgentConfig.defaultStatusBarItem
 
     var body: some View {
         VStack(spacing: 0) {
@@ -29,6 +30,7 @@ struct SettingsView: View {
                     collectSection
                     monitorDevicesSection
                     monitorItemsSection
+                    statusBarSection
                     FanControlSection(helper: model.helper)
                     systemSection
                     if let err = model.error {
@@ -72,6 +74,7 @@ struct SettingsView: View {
             monitorSelection = Set(model.config.monitorDevices ?? [])
             itemOrder = model.config.monitorItems ?? AgentConfig.allItems
             itemSelection = Set(itemOrder)
+            statusBarItem = model.config.statusBarItem ?? AgentConfig.defaultStatusBarItem
             Task { await model.loadMonitorDevices() }
         }
     }
@@ -189,6 +192,37 @@ struct SettingsView: View {
                 Text("未勾选任何条目, 菜单栏将只显示状态卡")
                     .font(.caption).foregroundColor(.secondary)
             }
+        }
+    }
+
+    // MARK: - 状态栏常驻显示
+
+    private var statusBarSection: some View {
+        section("状态栏常驻显示 (菜单栏图标旁)", icon: "menubar.rectangle") {
+            Picker("常驻指标", selection: $statusBarItem) {
+                Text("关闭 (只显示图标)").tag(AgentConfig.statusBarOff)
+                ForEach(AgentConfig.statusBarChoices, id: \.self) { item in
+                    Text(Self.statusBarName(item)).tag(item)
+                }
+            }
+            .pickerStyle(.menu)
+            .onChange(of: statusBarItem) { item in
+                model.setStatusBarItem(item)
+            }
+            Text("选「关闭」后菜单栏只保留图标; 也可以随时切换要显示的指标。")
+                .font(.caption).foregroundColor(.secondary)
+        }
+    }
+
+    private static func statusBarName(_ item: String) -> String {
+        switch item {
+        case "cpu": return "CPU 占用"
+        case "gpu": return "GPU 占用"
+        case "memory": return "内存占用"
+        case "temp": return "CPU 温度"
+        case "network": return "网络下载速率"
+        case "battery": return "电池电量"
+        default: return item
         }
     }
 
